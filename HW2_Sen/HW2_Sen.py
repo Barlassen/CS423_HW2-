@@ -202,7 +202,30 @@ def compare_gradient():
         cv2.imwrite(f"output/{base}_gradient.png", draw_circles(img, circles, (255, 128, 0)))
 
 
+def nms_demo():
+    # same accumulator, three different NMS settings
+    print("NMS demo")
+    for name in ["dartboard.png", "shapes_synthetic.png"]:
+        p = params[name]
+        img = cv2.imread("input/" + name)
+        gray, edges = get_edges(img, p["canny"][0], p["canny"][1])
+        acc, radii = hough_circles_acc(edges, p["r_min"], p["r_max"], p.get("r_step", 1))
+        settings = [("no NMS", 0, 0), ("center only (r_tol = inf)", p["min_dist"], 1000),
+                    (f"min_dist={p['min_dist']}, r_tol={p['r_tol']}", p["min_dist"], p["r_tol"])]
+        plt.figure(figsize=(15, 5))
+        for k, (title, md, rt) in enumerate(settings):
+            circles = hough_circles_peaks(acc, radii, p["t"], md, rt, 30)
+            print(f"   {name} {title}: {len(circles)} circles")
+            plt.subplot(1, 3, k + 1)
+            plt.imshow(cv2.cvtColor(draw_circles(img, circles), cv2.COLOR_BGR2RGB))
+            plt.title(f"{title}: {len(circles)} circles")
+            plt.axis("off")
+        plt.savefig(f"output/{name.split('.')[0]}_nms_demo.png", bbox_inches="tight", dpi=80)
+        plt.close()
+
+
 if __name__ == "__main__":
     problem1()
+    nms_demo()
     coin_values()
     compare_gradient()
