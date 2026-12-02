@@ -1,11 +1,11 @@
-# builds the figures for the report from the files in HW2_Sen/output (not part of the submission code)
+# builds the figures for the report from the files in HW2_S033303/output (not part of the submission code)
 import sys, cv2, numpy as np, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-sys.path.insert(0, "../HW2_Sen")
+sys.path.insert(0, "../HW2_S033303")
 import os
-os.chdir("../HW2_Sen")
-import HW2_Sen as h
+os.chdir("../HW2_S033303")
+import HW2_S033303 as h
 F = "../report/fig/"
 
 def rgb(img):
