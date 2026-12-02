@@ -1,0 +1,108 @@
+Problem 1
+coins.jpg: mine 8 circles 1190 ms | opencv 8 circles 4.7 ms
+   x=95 y=86 r=46 score=3.85
+   x=241 y=227 r=51 score=3.67
+   x=240 y=89 r=51 score=3.65
+   x=95 y=225 r=46 score=3.54
+   x=377 y=230 r=42 score=3.39
+   x=377 y=85 r=40 score=3.15
+   x=511 y=233 r=53 score=3.11
+   x=511 y=90 r=54 score=3.04
+shapes_synthetic.png: mine 6 circles 594 ms | opencv 5 circles 1.8 ms
+   x=275 y=115 r=50 score=3.67
+   x=110 y=115 r=35 score=3.65
+   x=500 y=130 r=62 score=3.62
+   x=500 y=130 r=26 score=3.62
+   x=220 y=360 r=40 score=3.56
+   x=150 y=345 r=49 score=3.00
+billiard_balls.png: mine 8 circles 141 ms | opencv 8 circles 1.7 ms
+   x=360 y=140 r=42 score=3.87
+   x=495 y=185 r=42 score=3.67
+   x=140 y=365 r=41 score=2.97
+   x=239 y=158 r=43 score=2.73
+   x=315 y=345 r=42 score=2.70
+   x=438 y=323 r=39 score=2.67
+   x=155 y=155 r=42 score=2.50
+   x=197 y=230 r=40 score=2.44
+coins_cluttered.jpg: mine 9 circles 1538 ms | opencv 7 circles 2.7 ms
+   x=535 y=344 r=41 score=3.47
+   x=470 y=320 r=55 score=3.33
+   x=178 y=151 r=48 score=3.32
+   x=154 y=357 r=42 score=3.27
+   x=515 y=121 r=42 score=3.19
+   x=119 y=125 r=44 score=3.16
+   x=351 y=366 r=37 score=3.09
+   x=331 y=130 r=51 score=2.97
+   x=303 y=322 r=39 score=2.81
+dartboard.png: mine 6 circles 23917 ms | opencv 10 circles 53.5 ms
+   x=280 y=280 r=242 score=3.79
+   x=280 y=280 r=196 score=3.65
+   x=280 y=280 r=26 score=3.26
+   x=280 y=280 r=120 score=3.23
+   x=280 y=280 r=108 score=3.07
+   x=280 y=280 r=180 score=3.01
+my_coins_1.jpg: mine 17 circles 2047 ms | opencv 17 circles 4.2 ms
+   x=196 y=381 r=24 score=3.78
+   x=333 y=505 r=22 score=3.47
+   x=283 y=499 r=23 score=3.47
+   x=312 y=448 r=22 score=3.43
+   x=214 y=184 r=19 score=3.37
+   x=385 y=353 r=21 score=3.33
+   x=211 y=199 r=19 score=3.32
+   x=205 y=168 r=22 score=3.29
+   x=242 y=601 r=24 score=3.25
+   x=377 y=514 r=22 score=3.25
+   x=82 y=409 r=26 score=3.24
+   x=171 y=178 r=39 score=3.22
+   x=202 y=498 r=39 score=3.20
+   x=278 y=566 r=23 score=3.20
+   x=299 y=376 r=19 score=3.19
+   x=225 y=171 r=23 score=3.18
+   x=177 y=198 r=23 score=3.11
+my_coins_2.jpg: mine 14 circles 1413 ms | opencv 20 circles 3.6 ms
+   x=344 y=248 r=24 score=3.67
+   x=469 y=166 r=23 score=3.58
+   x=478 y=116 r=22 score=3.57
+   x=419 y=134 r=23 score=3.52
+   x=459 y=248 r=39 score=3.33
+   x=364 y=365 r=26 score=3.33
+   x=328 y=55 r=22 score=3.28
+   x=135 y=209 r=23 score=3.25
+   x=161 y=224 r=19 score=3.23
+   x=646 y=365 r=24 score=3.22
+   x=491 y=70 r=21 score=3.21
+   x=571 y=210 r=23 score=3.21
+   x=538 y=174 r=22 score=3.18
+   x=128 y=229 r=22 score=3.18
+NMS demo
+   dartboard.png no NMS: 16 circles
+   dartboard.png center only (r_tol = inf): 1 circles
+   dartboard.png min_dist=10, r_tol=7: 6 circles
+   shapes_synthetic.png no NMS: 12 circles
+   shapes_synthetic.png center only (r_tol = inf): 5 circles
+   shapes_synthetic.png min_dist=20, r_tol=8: 6 circles
+Problem 3 - coin values
+   x=95 y=86 r=46 sat=187 -> penny
+   x=241 y=227 r=51 sat=9 -> nickel
+   x=240 y=89 r=51 sat=10 -> nickel
+   x=95 y=225 r=46 sat=190 -> penny
+   x=377 y=230 r=42 sat=12 -> dime
+   x=377 y=85 r=40 sat=12 -> dime
+   x=511 y=233 r=53 sat=10 -> quarter
+   x=511 y=90 r=54 sat=17 -> quarter
+   total = $0.82
+Problem 3 - standard vs gradient-guided
+coins.jpg              standard       743 ms  8 circles
+coins.jpg              gradient        52 ms  8 circles
+shapes_synthetic.png   standard       616 ms  6 circles
+shapes_synthetic.png   gradient       129 ms  6 circles
+billiard_balls.png     standard       149 ms  8 circles
+billiard_balls.png     gradient        41 ms  8 circles
+coins_cluttered.jpg    standard      1154 ms  9 circles
+coins_cluttered.jpg    gradient        69 ms  8 circles
+dartboard.png          standard     22926 ms  6 circles
+dartboard.png          gradient       348 ms  6 circles
+my_coins_1.jpg         standard      2114 ms  17 circles
+my_coins_1.jpg         gradient       102 ms  9 circles
+my_coins_2.jpg         standard      1515 ms  14 circles
+my_coins_2.jpg         gradient        98 ms  11 circles

@@ -122,13 +122,23 @@ params = {
     "billiard_balls.png":   dict(canny=(20, 60), r_min=35, r_max=50, t=1.5, t_grad=0.4, min_dist=40, r_tol=10, s=8, cv_param2=20),
     "coins_cluttered.jpg":  dict(canny=(30, 90), r_min=36, r_max=60, t=2.6, t_grad=0.27, min_dist=25, r_tol=20, s=10, cv_param2=30),
     "dartboard.png":        dict(canny=(50, 150), r_min=20, r_max=250, r_step=2, t=2.5, t_grad=0.4, min_dist=10, r_tol=7, s=10, cv_param2=40),
+    # my own photos (Turkish 1 TL coins), resized to 40% because they are 2000 px
+    "my_coins_1.jpg":       dict(scale=0.4, canny=(20, 60), r_min=19, r_max=45, t=3.1, t_grad=0.75, min_dist=15, r_tol=20, s=20, cv_param2=30),
+    "my_coins_2.jpg":       dict(scale=0.4, canny=(20, 60), r_min=19, r_max=45, t=3.1, t_grad=0.75, min_dist=15, r_tol=20, s=20, cv_param2=30),
 }
+
+
+def load(name):
+    img = cv2.imread("input/" + name)
+    if "scale" in params[name]:
+        img = cv2.resize(img, None, fx=params[name]["scale"], fy=params[name]["scale"])
+    return img
 
 
 def problem1():
     print("Problem 1")
     for name, p in params.items():
-        img = cv2.imread("input/" + name)
+        img = load(name)
         base = name.split(".")[0]
 
         start = time.time()
@@ -192,7 +202,7 @@ def coin_values():
 def compare_gradient():
     print("Problem 3 - standard vs gradient-guided")
     for name, p in params.items():
-        img = cv2.imread("input/" + name)
+        img = load(name)
         base = name.split(".")[0]
         for method in ["standard", "gradient"]:
             start = time.time()
