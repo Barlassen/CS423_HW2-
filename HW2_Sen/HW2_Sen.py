@@ -1,5 +1,6 @@
 # CS423 HW2 - Hough Transform (circles)
 # Problem 1 and Problem 3. Problem 2 (video) is in HW2_Sen_video.py
+import math
 import time
 import cv2
 import numpy as np
@@ -39,21 +40,20 @@ def hough_circles_acc(edges, r_min, r_max, r_step=1):
 
 def hough_circles_peaks(acc, radii, t, min_dist, r_tol, s):
     # 1) candidates: local maxima of each radius slice that are >= t
-    cands = []
+    local_max = np.zeros(acc.shape, bool)
     for i in range(len(radii)):
-        a = acc[i]
-        local_max = (a == cv2.dilate(a, np.ones((5, 5), np.uint8))) & (a >= t)
-        ys, xs = np.nonzero(local_max)
-        for x, y in zip(xs, ys):
-            cands.append((a[y, x], x, y, radii[i]))
-    cands.sort(reverse=True)  # strongest first
+        local_max[i] = (acc[i] == cv2.dilate(acc[i], np.ones((5, 5), np.uint8))) & (acc[i] >= t)
+    ri, ys, xs = np.nonzero(local_max)
+    vals = acc[ri, ys, xs]
+    order = np.argsort(-vals)  # strongest first
+    cands = [(vals[k], int(xs[k]), int(ys[k]), int(radii[ri[k]])) for k in order]
 
     # 2) NMS in (x, y, r): drop a peak if a stronger kept peak has a close center AND a close radius
     circles = []
     for v, x, y, r in cands:
         duplicate = False
         for x2, y2, r2, v2 in circles:
-            if np.hypot(x - x2, y - y2) < min_dist and abs(r - r2) < r_tol:
+            if math.hypot(x - x2, y - y2) < min_dist and abs(r - r2) < r_tol:
                 duplicate = True
                 break
         if not duplicate:
@@ -93,6 +93,23 @@ def hough_circles_acc_gradient(gray, edges, r_min, r_max, r_step=1):
     return acc, radii
 
 
+def circle_support(edges, gx, gy, x, y, r):
+    # check the circle on the image: walk around it (72 points, every 5 degrees) and count
+    # the points that have an edge pixel at most 2 px away whose gradient points to the center.
+    # a real circle gives about 0.9, a square only about 0.4 (its sides are straight,
+    # so they are far from the circle and their gradient is not toward the center)
+    H, W = edges.shape
+    t = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    hit = np.zeros(len(t), bool)
+    for d in (-2, -1, 0, 1, 2):
+        px = np.clip(np.round(x + (r + d) * np.cos(t)).astype(int), 0, W - 1)
+        py = np.clip(np.round(y + (r + d) * np.sin(t)).astype(int), 0, H - 1)
+        g = np.hypot(gx[py, px], gy[py, px]) + 1e-6
+        to_center = np.abs(gx[py, px] * np.cos(t) + gy[py, px] * np.sin(t)) / g  # 1 = points to center
+        hit |= (edges[py, px] > 0) & (to_center > 0.95)
+    return hit.mean()
+
+
 def detect(img, p, method="standard"):
     gray, edges = get_edges(img, p["canny"][0], p["canny"][1])
     if method == "standard":
@@ -100,8 +117,12 @@ def detect(img, p, method="standard"):
     else:
         acc, radii = hough_circles_acc_gradient(gray, edges, p["r_min"], p["r_max"], p.get("r_step", 1))
     t = p["t"] if method == "standard" else p["t_grad"]
-    circles = hough_circles_peaks(acc, radii, t, p["min_dist"], p["r_tol"], p["s"])
-    return circles, acc, radii, edges
+    # take more peaks than needed, keep only the ones that pass the support check, then the best s
+    circles = hough_circles_peaks(acc, radii, t, p["min_dist"], p["r_tol"], 100)
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1)
+    circles = [c for c in circles if circle_support(edges, gx, gy, c[0], c[1], c[2]) >= p.get("min_support", 0.6)]
+    return circles[:p["s"]], acc, radii, edges
 
 
 def opencv_circles(img, p):
@@ -117,14 +138,15 @@ def opencv_circles(img, p):
 
 # parameters for each image (chosen by trying, explained in the report)
 params = {
-    "coins.jpg":            dict(canny=(50, 150), r_min=35, r_max=60, t=2.8, t_grad=0.4, min_dist=30, r_tol=10, s=8, cv_param2=30),
-    "shapes_synthetic.png": dict(canny=(50, 150), r_min=20, r_max=70, t=2.5, t_grad=0.6, min_dist=20, r_tol=8, s=10, cv_param2=30),
-    "billiard_balls.png":   dict(canny=(20, 60), r_min=35, r_max=50, t=1.5, t_grad=0.4, min_dist=40, r_tol=10, s=8, cv_param2=20),
-    "coins_cluttered.jpg":  dict(canny=(30, 90), r_min=36, r_max=60, t=2.6, t_grad=0.27, min_dist=25, r_tol=20, s=10, cv_param2=30),
-    "dartboard.png":        dict(canny=(50, 150), r_min=20, r_max=250, r_step=2, t=2.5, t_grad=0.4, min_dist=10, r_tol=7, s=10, cv_param2=40),
+    # t / t_grad: vote threshold (low, so no circle is missed), min_support: check on the image (removes false ones)
+    "coins.jpg":            dict(canny=(50, 150), r_min=35, r_max=60, t=2.4, t_grad=0.3, min_dist=30, r_tol=10, s=8, min_support=0.6, cv_param2=30),
+    "shapes_synthetic.png": dict(canny=(50, 150), r_min=20, r_max=70, t=1.5, t_grad=0.3, min_dist=20, r_tol=8, s=10, min_support=0.6, cv_param2=30),
+    "billiard_balls.png":   dict(canny=(20, 60), r_min=35, r_max=50, t=1.2, t_grad=0.3, min_dist=40, r_tol=10, s=8, min_support=0.55, cv_param2=20),
+    "coins_cluttered.jpg":  dict(canny=(30, 90), r_min=36, r_max=60, t=2.2, t_grad=0.18, min_dist=25, r_tol=20, s=10, min_support=0.5, cv_param2=30),
+    "dartboard.png":        dict(canny=(50, 150), r_min=20, r_max=250, r_step=2, t=2.5, t_grad=0.3, min_dist=10, r_tol=7, s=10, min_support=0.6, cv_param2=40),
     # my own photos (Turkish 1 TL coins), resized to 40% because they are 2000 px
-    "my_coins_1.jpg":       dict(scale=0.4, canny=(20, 60), r_min=19, r_max=45, t=3.1, t_grad=0.75, min_dist=15, r_tol=20, s=20, cv_param2=30),
-    "my_coins_2.jpg":       dict(scale=0.4, canny=(20, 60), r_min=19, r_max=45, t=3.1, t_grad=0.75, min_dist=15, r_tol=20, s=20, cv_param2=30),
+    "my_coins_1.jpg":       dict(scale=0.4, canny=(20, 60), r_min=19, r_max=45, t=2.5, t_grad=0.4, min_dist=20, r_tol=20, s=20, min_support=0.65, cv_param2=30),
+    "my_coins_2.jpg":       dict(scale=0.4, canny=(20, 60), r_min=19, r_max=45, t=2.5, t_grad=0.4, min_dist=20, r_tol=20, s=20, min_support=0.65, cv_param2=30),
 }
 
 
@@ -220,11 +242,14 @@ def nms_demo():
         img = cv2.imread("input/" + name)
         gray, edges = get_edges(img, p["canny"][0], p["canny"][1])
         acc, radii = hough_circles_acc(edges, p["r_min"], p["r_max"], p.get("r_step", 1))
+        gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0)
+        gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1)
         settings = [("no NMS", 0, 0), ("center only (r_tol = inf)", p["min_dist"], 1000),
                     (f"min_dist={p['min_dist']}, r_tol={p['r_tol']}", p["min_dist"], p["r_tol"])]
         plt.figure(figsize=(15, 5))
         for k, (title, md, rt) in enumerate(settings):
-            circles = hough_circles_peaks(acc, radii, p["t"], md, rt, 30)
+            circles = hough_circles_peaks(acc, radii, p["t"], md, rt, 100)
+            circles = [c for c in circles if circle_support(edges, gx, gy, c[0], c[1], c[2]) >= p["min_support"]][:30]
             print(f"   {name} {title}: {len(circles)} circles")
             plt.subplot(1, 3, k + 1)
             plt.imshow(cv2.cvtColor(draw_circles(img, circles), cv2.COLOR_BGR2RGB))

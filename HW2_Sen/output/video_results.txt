@@ -1,0 +1,4 @@
+gradient: 599 frames, 54 ms/frame, FPS = 18.5
+standard: 599 frames, 467 ms/frame, FPS = 2.1
+gradient: 591 frames, 60 ms/frame, FPS = 16.6
+standard: 591 frames, 641 ms/frame, FPS = 1.6

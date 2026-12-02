@@ -5,15 +5,15 @@
 import sys
 import time
 import cv2
-from HW2_Sen import get_edges, hough_circles_acc, hough_circles_acc_gradient, hough_circles_peaks, draw_circles
+from HW2_Sen import detect, draw_circles
 
 source = sys.argv[1] if len(sys.argv) > 1 else 0   # 0 = webcam
 method = sys.argv[2] if len(sys.argv) > 2 else "gradient"
 
 width = 360               # every frame is resized to 360 px wide before Hough (fewer pixels = faster)
-r_min, r_max = 12, 35     # radius range in the small frame
-t = 0.75 if method == "gradient" else 3.1
 max_seconds = 10          # only the first 10 s of a video file
+# same parameters as for the images; radius range is for the small frame
+p = dict(canny=(20, 60), r_min=12, r_max=40, t=2.4, t_grad=0.4, min_dist=15, r_tol=20, s=20, min_support=0.65)
 
 cap = cv2.VideoCapture(source)
 writer = None
@@ -34,12 +34,7 @@ while True:
 
     scale = width / frame.shape[1]
     small = cv2.resize(frame, None, fx=scale, fy=scale)
-    gray, edges = get_edges(small, 20, 60)
-    if method == "gradient":
-        acc, radii = hough_circles_acc_gradient(gray, edges, r_min, r_max)
-    else:
-        acc, radii = hough_circles_acc(edges, r_min, r_max)
-    circles = hough_circles_peaks(acc, radii, t, min_dist=15, r_tol=20, s=20)
+    circles, acc, radii, edges = detect(small, p, method)
     # back to full size coordinates
     circles = [(x / scale, y / scale, r / scale, v) for x, y, r, v in circles]
 
