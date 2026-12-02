@@ -101,3 +101,10 @@ for v in ["coins_video_1", "coins_video_2"]:
         c = cv2.VideoCapture(f"output/{v}_{m}.mp4"); c.set(cv2.CAP_PROP_POS_FRAMES, 300); ok, fr = c.read()
         p_ = F + f"_frame_{v}_{m}.png"; cv2.imwrite(p_, fr); frames.append(p_); titles.append(f"{v}, {m} (frame 300)")
 grid(frames, titles, 4, "fig9_video.png", w=14)
+
+# the report uses JPEG copies (much smaller PDF)
+import glob
+for f in glob.glob(F + "fig*.png"):
+    cv2.imwrite(f[:-4] + ".jpg", cv2.imread(f), [cv2.IMWRITE_JPEG_QUALITY, 85])
+for n in ["dartboard_nms_demo", "shapes_synthetic_nms_demo", "coins_values"]:
+    cv2.imwrite(F + n + ".jpg", cv2.imread("output/" + n + ".png"), [cv2.IMWRITE_JPEG_QUALITY, 90])

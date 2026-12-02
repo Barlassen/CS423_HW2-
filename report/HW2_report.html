@@ -76,11 +76,11 @@ The two bright spots are the two pennies. The other coins also leave a mark in t
 their radius is not 46. Figure 2 shows two slices for <i>shapes_synthetic.png</i>. For r = 50 only the red circle gives a sharp
 peak. The rectangle, the diamond and the triangle give spread-out, weaker blobs, which is what we want.</p>
 
-<figure><img src="fig/fig1_pipeline.png">
+<figure><img src="fig/fig1_pipeline.jpg">
 <figcaption>Figure 1. Pipeline on coins.jpg. (c) is the 2D accumulator for a fixed radius r = 46; the two sharp peaks are the
 centers of the two pennies.</figcaption></figure>
 
-<figure><img src="fig/fig2_acc_shapes.png">
+<figure><img src="fig/fig2_acc_shapes.jpg">
 <figcaption>Figure 2. Accumulator slices of shapes_synthetic.png. For r = 50 the red circle gives a sharp peak. For r = 26
 the peak is the inner edge of the teal ring. The straight-edged shapes only make weak, wide blobs.</figcaption></figure>
 
@@ -111,7 +111,7 @@ support below min_support (0.5 to 0.65, Table 1) are removed.</p>
 <p>This check let me use lower vote thresholds. Lower thresholds find more of the weak circles, and the false ones that come
 with them are removed by the check. In practice NMS returns up to 100 circles, the check filters them, and the best s are kept.</p>
 
-<figure><img src="fig/fig5_support.png">
+<figure><img src="fig/fig5_support.jpg">
 <figcaption>Figure 3. The support check on a synthetic test. Left: the two smaller squares pass the vote threshold and NMS
 (support 0.39). Right: after requiring support ≥ 0.6 only the circles are left.</figcaption></figure>
 
@@ -177,11 +177,11 @@ red bullseye (r ≈ 11). With r_min = 10, the small cells between the wires also
 radius 10. I kept r_min = 20 and mention this as a limitation. To keep the runtime acceptable, I used a radius step of 2 for
 this image. Each wire produces two Canny edges about 2 px apart, so a step of 2 still hits every ring.</p>
 
-<figure><img src="fig/fig3_results_a.png">
+<figure><img src="fig/fig3_results_a.jpg">
 <figcaption>Figure 4. My detector (left, green) and OpenCV HoughCircles (right, magenta) on coins, shapes_synthetic and
 billiard_balls.</figcaption></figure>
 
-<figure><img src="fig/fig4_results_b.png">
+<figure><img src="fig/fig4_results_b.jpg">
 <figcaption>Figure 5. coins_cluttered and dartboard. OpenCV keeps only one of the concentric dartboard rings and returns shifted
 circles around the numbers.</figcaption></figure>
 
@@ -205,11 +205,11 @@ the center distance of two touching objects (two touching balls of radius 42 are
 overlapping circles are kept. In the shapes image the orange and purple circles overlap and their centers are 72 px apart,
 which is far above min_dist = 20. In coins_cluttered.jpg the overlapping penny and nickel are 64 px apart, and both are kept.</p>
 
-<figure><img src="../HW2_Sen/output/dartboard_nms_demo.png">
+<figure><img src="fig/dartboard_nms_demo.jpg">
 <figcaption>Figure 6. NMS on dartboard.png: no NMS (15 circles), center distance only (1 circle), min_dist = 10 and
 r_tol = 7 (6 rings).</figcaption></figure>
 
-<figure><img src="../HW2_Sen/output/shapes_synthetic_nms_demo.png">
+<figure><img src="fig/shapes_synthetic_nms_demo.jpg">
 <figcaption>Figure 7. NMS on shapes_synthetic.png: no NMS (29), center distance only (5, the inner ring edge is lost),
 min_dist = 20 and r_tol = 8 (6).</figcaption></figure>
 
@@ -221,7 +221,7 @@ hole of the tape roll (which is a real circle), with no false circles. OpenCV al
 circles on the sticker in the first photo, and about 7 on the sticker, the remote and the tape dispenser in the second.
 Before I added the support check, my standard version had the same problem on the sticker and the remote.</p>
 
-<figure><img src="fig/fig6_own.png">
+<figure><img src="fig/fig6_own.jpg">
 <figcaption>Figure 8. My own photos. Standard voting (green), gradient-guided voting (blue) and OpenCV (magenta).</figcaption></figure>
 
 <h3>3.4 Runtime compared with OpenCV</h3>
@@ -277,7 +277,7 @@ from about 22 FPS to 17 to 18 FPS. I think this is a good trade, because the out
 <p>With the laptop webcam, the first version of the script (frames processed at 640 px width, before the support check) ran
 at about 9 FPS. It also found the lenses of my glasses as circles, which is correct.</p>
 
-<figure><img src="fig/fig9_video.png">
+<figure><img src="fig/fig9_video.jpg">
 <figcaption>Figure 9. Frame 300 of both videos with gradient-guided and standard voting. The FPS shown on each frame is the
 detection speed for that frame.</figcaption></figure>
 
@@ -302,7 +302,7 @@ therefore do not work for this image.</p>
 gap between nickel and quarter, which is only 2 to 3 px in this image. If the radius estimate was off by 2 px, a coin could
 switch class. With a photo taken at a known distance the real diameters could be used instead.</p>
 
-<figure><img src="../HW2_Sen/output/coins_values.png" style="max-width:75%">
+<figure><img src="fig/coins_values.jpg" style="max-width:75%">
 <figcaption>Figure 10. Each coin labeled with its denomination, total $0.82.</figcaption></figure>
 
 <h3>5.2 Gradient-guided Hough transform</h3>
@@ -342,7 +342,7 @@ center. Figure 11 shows the gradient results on the provided images.</p>
 On the billiard image the weakest ball (the orange one, with a strong shadow) scored 0.46, about half of a full circle,
 while in the standard version the weakest ball still had about 70% of a full score. When the edge quality is good, though, it is both faster and at least as accurate.</p>
 
-<figure><img src="fig/fig8_gradient.png">
+<figure><img src="fig/fig8_gradient.jpg">
 <figcaption>Figure 11. Gradient-guided voting on the provided images (blue).</figcaption></figure>
 
 <h2>6. Limitations and what I would improve</h2>
@@ -363,7 +363,7 @@ while in the standard version the weakest ball still had about 70% of a full sco
 <ul>
   <li><b>HW2_Sen.py</b>: Problems 1 and 3. Needs Python 3 with OpenCV, NumPy and Matplotlib. Run from the HW2_Sen folder.</li>
   <li><b>HW2_Sen_video.py</b>: Problem 2. No argument opens the webcam. Arguments: a video path and optionally "standard".</li>
-  <li><b>input/</b>: the five provided images, my two photos (my_coins_1.jpg, my_coins_2.jpg) and my two videos.</li>
+  <li><b>input/</b>: the five provided images, my two photos (my_coins_1.jpg, my_coins_2.jpg) and my two videos, cut to the first 10 seconds.</li>
   <li><b>output/</b>: for every image the edges, my result, the gradient result, the OpenCV result and one accumulator slice;
   the two NMS figures; coins_values.png; the four annotated videos; results.txt and video_results.txt with all numbers.</li>
 </ul>
