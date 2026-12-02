@@ -33,9 +33,9 @@
 the Gaussian blur, Canny, Sobel and drawing. The built-in <i>HoughCircles</i> is used only for the comparison in
 Problem 1. There are two scripts:</p>
 <ul>
-  <li><b>HW2_S033303.py</b> runs Problem 1 and Problem 3 on every image in <i>input/</i> and writes the results to <i>output/</i>.
+  <li><b>HW2_Sen.py</b> runs Problem 1 and Problem 3 on every image in <i>input/</i> and writes the results to <i>output/</i>.
   The printed numbers (circles, scores, timings) are also saved in <i>output/results.txt</i>.</li>
-  <li><b>HW2_S033303_video.py</b> is Problem 2. Without an argument it opens the webcam. If a video file is given it processes
+  <li><b>HW2_Sen_video.py</b> is Problem 2. Without an argument it opens the webcam. If a video file is given it processes
   the first 10 seconds and saves the annotated video into <i>output/</i>. A second argument selects the voting method
   (gradient by default, or standard).</li>
 </ul>
@@ -244,7 +244,7 @@ the slowest image for every method: it has about 17,000 edge pixels and a radius
 each edge pixel votes at 2πr points for each radius, which adds up to billions of votes.</p>
 
 <h2 class="pb">4. Problem 2: circles in live video</h2>
-<p>HW2_S033303_video.py reads frames from the webcam or from a video file, runs the same <i>detect</i> function as for the
+<p>HW2_Sen_video.py reads frames from the webcam or from a video file, runs the same <i>detect</i> function as for the
 images, draws the circles and writes the FPS and the number of circles on the frame. The FPS is measured from the
 detection time of each frame. For a video file the annotated frames are also saved into <i>output/</i>. To keep the files small
 I only process the first 10 seconds and save the output at half resolution.</p>
@@ -274,8 +274,10 @@ partly under a finger, or near the edge of the frame. The black knob is found in
 its dark side blends into the dark mouse pad. In my first version (before the support check), the face on the laptop sticker
 was detected in many frames. In the frames I checked from the final videos, there were no circles on the sticker anymore. The check and the lower thresholds cost some speed: the gradient version went
 from about 22 FPS to 17 to 18 FPS. I think this is a good trade, because the output is much cleaner.</p>
-<p>With the laptop webcam, the first version of the script (frames processed at 640 px width, before the support check) ran
-at about 9 FPS. It also found the lenses of my glasses as circles, which is correct.</p>
+<p>With my laptop webcam the final version (gradient voting, frames resized to 360 px) runs at about 14 FPS. That is a bit
+slower than on the phone videos, because the webcam image has more background in it (my face, the room) and therefore more
+edge pixels. The first version of the script, which processed the frames at 640 px width, ran at about 9 FPS. It also found the
+lenses of my glasses as circles, which is correct.</p>
 
 <figure><img src="fig/fig9_video.jpg">
 <figcaption>Figure 9. Frame 300 of both videos with gradient-guided and standard voting. The FPS shown on each frame is the
@@ -361,8 +363,8 @@ while in the standard version the weakest ball still had about 70% of a full sco
 
 <h2>7. Files</h2>
 <ul>
-  <li><b>HW2_S033303.py</b>: Problems 1 and 3. Needs Python 3 with OpenCV, NumPy and Matplotlib. Run from the HW2_S033303 folder.</li>
-  <li><b>HW2_S033303_video.py</b>: Problem 2. No argument opens the webcam. Arguments: a video path and optionally "standard".</li>
+  <li><b>HW2_Sen.py</b>: Problems 1 and 3. Needs Python 3 with OpenCV, NumPy and Matplotlib. Run from the HW2_Sen folder.</li>
+  <li><b>HW2_Sen_video.py</b>: Problem 2. No argument opens the webcam. Arguments: a video path and optionally "standard".</li>
   <li><b>input/</b>: the five provided images, my two photos (my_coins_1.jpg, my_coins_2.jpg) and my two videos, cut to the first 10 seconds.</li>
   <li><b>output/</b>: for every image the edges, my result, the gradient result, the OpenCV result and one accumulator slice;
   the two NMS figures; coins_values.png; the four annotated videos; results.txt and video_results.txt with all numbers.</li>

@@ -1,11 +1,11 @@
 # CS423 HW2 - Problem 2: circles in live video (webcam) or in a video file
-# webcam:      python HW2_S033303_video.py
-# video file:  python HW2_S033303_video.py input/coins_video.mp4
+# webcam:      python HW2_Sen_video.py
+# video file:  python HW2_Sen_video.py input/coins_video.mp4
 # add "standard" at the end to use the slow 360 degree voting, default is gradient
 import sys
 import time
 import cv2
-from HW2_S033303 import detect, draw_circles
+from HW2_Sen import detect, draw_circles
 
 source = sys.argv[1] if len(sys.argv) > 1 else 0   # 0 = webcam
 method = sys.argv[2] if len(sys.argv) > 2 else "gradient"

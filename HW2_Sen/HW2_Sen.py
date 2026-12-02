@@ -1,5 +1,5 @@
 # CS423 HW2 - Hough Transform (circles)
-# Problem 1 and Problem 3. Problem 2 (video) is in HW2_S033303_video.py
+# Problem 1 and Problem 3. Problem 2 (video) is in HW2_Sen_video.py
 import math
 import time
 import cv2
