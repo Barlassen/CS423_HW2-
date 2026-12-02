@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CS423 HW2 Report</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; line-height: 1.42; color: #111; }
+  h1 { font-size: 18pt; margin: 0 0 2px 0; }
+  h2 { font-size: 14pt; margin: 20px 0 6px 0; border-bottom: 1px solid #999; padding-bottom: 2px; }
+  h3 { font-size: 12pt; margin: 14px 0 4px 0; }
+  p { margin: 5px 0 7px 0; text-align: justify; }
+  .meta { color: #333; margin-bottom: 14px; }
+  figure { margin: 10px 0 12px 0; page-break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 10pt; color: #333; margin-top: 3px; text-align: left; }
+  table { border-collapse: collapse; margin: 8px auto 10px auto; font-size: 10pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #888; padding: 3px 7px; text-align: center; }
+  th { background: #eee; }
+  td.l { text-align: left; }
+  ul { margin: 4px 0 8px 0; }
+  li { margin: 2px 0; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>CS423 Computer Vision, Homework 2: Hough Transform for Circles</h1>
+<div class="meta">Barlas Şen (S033303)</div>
+
+<h2>1. What I built</h2>
+<p>I wrote my own circular Hough transform in Python with NumPy. OpenCV is only used for reading and writing images,
+the Gaussian blur, Canny, Sobel and drawing. The built-in <i>HoughCircles</i> is used only for the comparison in
+Problem 1. There are two scripts:</p>
+<ul>
+  <li><b>HW2_Sen.py</b> runs Problem 1 and Problem 3 on every image in <i>input/</i> and writes the results to <i>output/</i>.
+  The printed numbers (circles, scores, timings) are also saved in <i>output/results.txt</i>.</li>
+  <li><b>HW2_Sen_video.py</b> is Problem 2. Without an argument it opens the webcam. If a video file is given it processes
+  the first 10 seconds and saves the annotated video into <i>output/</i>. A second argument selects the voting method
+  (gradient by default, or standard).</li>
+</ul>
+<p>The detector has the three functions asked for in the homework (<i>hough_circles_acc</i>, <i>hough_circles_peaks</i>,
+<i>draw_circles</i>), the gradient-guided accumulator for Problem 3, and one extra check that I added after looking at the
+first results (Section 2.4).</p>
+
+<h2>2. Method</h2>
+
+<h3>2.1 Edges</h3>
+<p>The color image is converted to grayscale, blurred with a 5×5 Gaussian (σ = 1.5) and passed to Canny. The blur removes
+texture like the wood grain in <i>coins_cluttered.jpg</i> and the felt in <i>billiard_balls.png</i>. Without it Canny
+returns many short edges that only add noise to the voting. The Canny thresholds are set per image (Table 1). For the
+low-contrast images (billiard balls, my own photos) I used lower thresholds so that the darker side of each object still
+gives an edge.</p>
+
+<h3>2.2 The accumulator (hough_circles_acc)</h3>
+<p>The idea is simple. If an edge pixel lies on a circle of radius r, the center of that circle must be somewhere on a circle
+of radius r around the pixel. So every edge pixel draws a circle of radius r in the accumulator and adds one vote to every
+cell it passes. Where many of these circles cross, there is probably a real center. The accumulator is a 3D array
+<i>acc[r, y, x]</i>, one 2D slice for each radius in [r_min, r_max].</p>
+<p>Some details that turned out to matter:</p>
+<ul>
+  <li><b>Number of angles.</b> For radius r, each edge pixel votes at about 2πr angles, so roughly one angle per pixel of the
+  circle. With a fixed number of angles a pixel would either skip cells (large r) or vote twice for the same cell (small r).</li>
+  <li><b>Speed.</b> I do not loop over pixels. For one radius, the candidate centers of all edge pixels and all angles are
+  computed in one NumPy operation and counted with <i>np.bincount</i>. Only the loop over radii is in Python.</li>
+  <li><b>3×3 sum.</b> The candidate centers are rounded to integer pixels. Because the true center is usually between pixels,
+  the votes of one circle end up spread over neighboring cells. I sum each cell with its 3×3 neighborhood so these votes
+  come back together. Before this step the peak values of clean circles varied a lot (0.45 to 0.53 for circles that are
+  equally good), and the peaks were hard to separate from noise.</li>
+  <li><b>Normalization.</b> A circle with radius 50 has more edge pixels than one with radius 20, so it would always get more
+  votes. I divide each slice by its circumference 2πr. After the 3×3 sum, a complete clean circle scores around 3.5 and a
+  half circle around 1.8. This is the "accumulator value" that the threshold t is compared with.</li>
+</ul>
+<p>Figure 1 shows the whole pipeline on <i>coins.jpg</i> together with the accumulator slice for r = 46 (the penny radius).
+The two bright spots are the two pennies. The other coins also leave a mark in this slice, but a weaker and wider one, because
+their radius is not 46. Figure 2 shows two slices for <i>shapes_synthetic.png</i>. For r = 50 only the red circle gives a sharp
+peak. The rectangle, the diamond and the triangle give spread-out, weaker blobs, which is what we want.</p>
+
+<figure><img src="fig/fig1_pipeline.png">
+<figcaption>Figure 1. Pipeline on coins.jpg. (c) is the 2D accumulator for a fixed radius r = 46; the two sharp peaks are the
+centers of the two pennies.</figcaption></figure>
+
+<figure><img src="fig/fig2_acc_shapes.png">
+<figcaption>Figure 2. Accumulator slices of shapes_synthetic.png. For r = 50 the red circle gives a sharp peak. For r = 26
+the peak is the inner edge of the teal ring. The straight-edged shapes only make weak, wide blobs.</figcaption></figure>
+
+<h3>2.3 Peaks and non-maximum suppression (hough_circles_peaks)</h3>
+<p>The function takes the threshold t, the NMS parameters min_dist and r_tol, and s. It works in three steps:</p>
+<ul>
+  <li><b>Candidates.</b> In each radius slice a cell is a candidate if it is the maximum of its 5×5 neighborhood and its value
+  is at least t.</li>
+  <li><b>NMS.</b> The candidates are sorted from strongest to weakest. Going down the list, a candidate is dropped if an already
+  kept circle has a center closer than min_dist <i>and</i> a radius that differs by less than r_tol. Both conditions have to hold.
+  If only the center distance was used, the rings of the dartboard would all be removed except one, because they share the
+  same center. With the radius condition, concentric circles survive as long as their radii are clearly different.</li>
+  <li><b>Limit.</b> The first s circles that survive are returned.</li>
+</ul>
+
+<h3>2.4 An extra check: does the circle really exist in the image?</h3>
+<p>My first version used only the votes. When I ran it on my own photos and on the video, it drew circles around things
+that are not round: square keyboard keys, the buttons of a remote, and the line drawing on a laptop sticker. These areas have
+a lot of edges, and when many edge pixels vote in all directions, some cells collect enough votes by chance. A square of size
+2r also collects many votes at its center, since its four sides are close to a circle of radius r near their midpoints.
+Lowering the threshold to find the missing coins made this even worse.</p>
+<p>So after NMS each circle is checked on the image itself. I walk around the circle at 72 points (every 5°). A point counts
+as supported if there is a Canny edge within 2 pixels of it <i>and</i> the image gradient at that edge points toward the
+center (the cosine between the gradient and the radial direction is above 0.95). The <b>support</b> is the fraction of
+supported points. A real circle gets around 0.9. For a square, only the parts of the sides near their midpoints are close to
+the circle and have a gradient that points to the center, so the support stays around 0.4 (Figure 3). Circles with
+support below min_support (0.5 to 0.65, Table 1) are removed.</p>
+<p>This check let me use lower vote thresholds. Lower thresholds find more of the weak circles, and the false ones that come
+with them are removed by the check. In practice NMS returns up to 100 circles, the check filters them, and the best s are kept.</p>
+
+<figure><img src="fig/fig5_support.png">
+<figcaption>Figure 3. The support check on a synthetic test. Left: the two smaller squares pass the vote threshold and NMS
+(support 0.39). Right: after requiring support ≥ 0.6 only the circles are left.</figcaption></figure>
+
+<h3>2.5 draw_circles</h3>
+<p>Draws each circle with its center on a copy of the image. Green is used for my standard detector, blue for the
+gradient-guided one and magenta for OpenCV.</p>
+
+<h3>2.6 Parameters</h3>
+<p>Table 1 lists the parameters. I chose them by trying values on each image and looking at the output, but most of them
+follow from the image itself. The radius range comes from measuring a few objects by hand. min_dist is smaller than
+the distance between the centers of two touching objects (2·r_min), so touching or overlapping objects are not merged, but
+it is still much larger than the few pixels between duplicate peaks of the same circle. r_tol depends on whether the image
+can contain real concentric circles (discussed in Section 3.2). The two thresholds t and t_grad are on different scales
+because the two accumulators are built differently (Section 5.2). My own photos are 2000 px wide, so they are first resized
+to 40%.</p>
+
+<table>
+<tr><th>Image</th><th>Canny</th><th>r range</th><th>t</th><th>t_grad</th><th>min_dist</th><th>r_tol</th><th>s</th><th>min_support</th></tr>
+<tr><td class="l">coins.jpg</td><td>50/150</td><td>35–60</td><td>2.4</td><td>0.3</td><td>30</td><td>10</td><td>8</td><td>0.6</td></tr>
+<tr><td class="l">shapes_synthetic.png</td><td>50/150</td><td>20–70</td><td>1.5</td><td>0.3</td><td>20</td><td>8</td><td>10</td><td>0.6</td></tr>
+<tr><td class="l">billiard_balls.png</td><td>20/60</td><td>35–50</td><td>1.2</td><td>0.3</td><td>40</td><td>10</td><td>8</td><td>0.55</td></tr>
+<tr><td class="l">coins_cluttered.jpg</td><td>30/90</td><td>36–60</td><td>2.2</td><td>0.18</td><td>25</td><td>20</td><td>10</td><td>0.5</td></tr>
+<tr><td class="l">dartboard.png</td><td>50/150</td><td>20–250, step 2</td><td>2.5</td><td>0.3</td><td>10</td><td>7</td><td>10</td><td>0.6</td></tr>
+<tr><td class="l">my_coins_1/2.jpg (40%)</td><td>20/60</td><td>19–45</td><td>2.5</td><td>0.4</td><td>20</td><td>20</td><td>20</td><td>0.65</td></tr>
+<tr><td class="l">video (360 px wide)</td><td>20/60</td><td>12–40</td><td>2.4</td><td>0.4</td><td>15</td><td>20</td><td>20</td><td>0.65</td></tr>
+</table>
+<p style="text-align:center;font-size:10pt">Table 1. Parameters used for each input.</p>
+
+<h2 class="pb">3. Problem 1: results on the test images</h2>
+
+<h3>3.1 Detection quality</h3>
+<p>Figures 4 and 5 show my detector next to OpenCV's <i>HoughCircles</i> (HOUGH_GRADIENT, with the same blur, radius range
+and minimum distance). Table 2 counts the correct and false detections. I counted them by looking at the output images.</p>
+
+<table>
+<tr><th>Image</th><th>Real circles</th><th>Mine: correct / false</th><th>OpenCV: correct / false</th></tr>
+<tr><td class="l">coins.jpg</td><td>8</td><td>8 / 0</td><td>8 / 0</td></tr>
+<tr><td class="l">shapes_synthetic.png</td><td>6</td><td>6 / 0</td><td>5 / 0 (misses the inner edge of the ring)</td></tr>
+<tr><td class="l">billiard_balls.png</td><td>8</td><td>8 / 0</td><td>8 / 0</td></tr>
+<tr><td class="l">coins_cluttered.jpg</td><td>9</td><td>7 / 0</td><td>7 / 0 (misses both pennies)</td></tr>
+<tr><td class="l">dartboard.png</td><td>6 rings with r ≥ 20</td><td>6 / 0</td><td>1 / 9</td></tr>
+</table>
+<p style="text-align:center;font-size:10pt">Table 2. Detection counts on the provided images (standard voting).</p>
+
+<p><b>coins.jpg</b> is the easiest case: clean white background, every coin found, radii between 40 and 54 px.
+<b>shapes_synthetic.png</b> is a good test for false positives. The rectangle, ellipse, diamond and triangle are all
+rejected. The ellipse is close to a circle, but no single radius fits its whole outline, so its votes never pile up in one
+cell. Both edges of the teal ring are found (r = 62 and r = 26 at the same center), and the overlapping orange and purple
+circles are both found. OpenCV misses the inner edge of the ring because its minimum distance only looks at the center,
+so a second circle at the same center is not allowed.</p>
+<p><b>billiard_balls.png</b> has a dark shadow on one side of each ball, so Canny gives only an arc of about two thirds of
+the outline. For this reason I lowered the Canny thresholds and the vote threshold. The radius range 35–50 also skips the
+small white circles around the numbers, which are real circles but not balls. All eight balls are found, including the
+touching pairs and the dark green ball. <b>coins_cluttered.jpg</b> is the hardest provided image. Seven of the nine coins are
+found. The two misses are the penny at the bottom left and the nickel that shows the building (back side). The silver
+coin on wood has low contrast, and its outline is broken by the overlapping dime. For the penny, the strongest peak was
+shifted by a few pixels, so its support fell to 0.31 and the check removed it. The gradient-guided version finds all nine
+coins in this image (Section 5.2).</p>
+<p><b>dartboard.png</b>: the six wire rings with r ≥ 20 are all found at the exact center. OpenCV returns only one correct
+ring and nine circles with shifted centers around the number ring. Again, its minDist only uses the center distance, so it
+cannot return two circles with the same center, and the left-over votes produce shifted circles. I could not include the
+red bullseye (r ≈ 11). With r_min = 10, the small cells between the wires also collect enough votes to look like circles of
+radius 10. I kept r_min = 20 and mention this as a limitation. To keep the runtime acceptable, I used a radius step of 2 for
+this image. Each wire produces two Canny edges about 2 px apart, so a step of 2 still hits every ring.</p>
+
+<figure><img src="fig/fig3_results_a.png">
+<figcaption>Figure 4. My detector (left, green) and OpenCV HoughCircles (right, magenta) on coins, shapes_synthetic and
+billiard_balls.</figcaption></figure>
+
+<figure><img src="fig/fig4_results_b.png">
+<figcaption>Figure 5. coins_cluttered and dartboard. OpenCV keeps only one of the concentric dartboard rings and returns shifted
+circles around the numbers.</figcaption></figure>
+
+<h3>3.2 How NMS behaves, and choosing min_dist and r_tol</h3>
+<p>Figures 6 and 7 use the same accumulator with three NMS settings:</p>
+<ul>
+  <li><b>No NMS.</b> The dartboard gives 15 circles and the shapes image 29. Each real circle shows up several times, because
+  neighboring radii (r−1, r+1) and slightly shifted centers also pass the threshold. One wire also has two edges, 2 px apart.</li>
+  <li><b>Center distance only</b> (r_tol set to infinity). The dartboard drops to a single circle. Every ring has the same
+  center, so the strongest ring suppresses all the others. On the shapes image the inner edge of the ring is lost.</li>
+  <li><b>My setting</b> (min_dist and r_tol). The dartboard gives the 6 rings and the shapes image the 6 circles.</li>
+</ul>
+<p>For r_tol I looked at how far apart real concentric circles are. On the dartboard the closest real rings are 14 to
+15 px apart (106 and 121, 179 and 194). Duplicates of the same ring differ by only 1 to 2 px, and there are also some weaker
+"ghost" peaks with radius 114 and a center about 9 px off, which touch both rings of a pair. r_tol = 7 is large enough to
+remove these and small enough to keep the real rings. On the shapes image the two edges of the ring differ by 36 px, so r_tol = 8 is safe.</p>
+<p>For coins_cluttered.jpg I did the opposite and used a large r_tol = 20. There are no concentric objects in that image,
+but the coin designs have an inner circle (the ring of letters, r ≈ 30) at the same center as the coin edge. With a small
+r_tol these inner circles survive as extra detections. min_dist is chosen in the same way for every image: smaller than
+the center distance of two touching objects (two touching balls of radius 42 are 84 px apart, min_dist = 40), so
+overlapping circles are kept. In the shapes image the orange and purple circles overlap and their centers are 72 px apart,
+which is far above min_dist = 20. In coins_cluttered.jpg the overlapping penny and nickel are 64 px apart, and both are kept.</p>
+
+<figure><img src="../HW2_Sen/output/dartboard_nms_demo.png">
+<figcaption>Figure 6. NMS on dartboard.png: no NMS (15 circles), center distance only (1 circle), min_dist = 10 and
+r_tol = 7 (6 rings).</figcaption></figure>
+
+<figure><img src="../HW2_Sen/output/shapes_synthetic_nms_demo.png">
+<figcaption>Figure 7. NMS on shapes_synthetic.png: no NMS (29), center distance only (5, the inner ring edge is lost),
+min_dist = 20 and r_tol = 8 (6).</figcaption></figure>
+
+<h3>3.3 My own images</h3>
+<p>I took two photos of Turkish 1 lira coins on a mouse pad with a world map, together with some objects that make the job
+harder: a round black knob, a tape dispenser, a remote, the laptop keyboard and a sticker with a line drawing. The lighting
+is purple and uneven. Figure 8 shows the results. Both of my versions find all 10 coins in each photo, the knob, and in the second photo also the
+hole of the tape roll (which is a real circle), with no false circles. OpenCV also finds the coins, but it adds about 5 false
+circles on the sticker in the first photo, and about 7 on the sticker, the remote and the tape dispenser in the second.
+Before I added the support check, my standard version had the same problem on the sticker and the remote.</p>
+
+<figure><img src="fig/fig6_own.png">
+<figcaption>Figure 8. My own photos. Standard voting (green), gradient-guided voting (blue) and OpenCV (magenta).</figcaption></figure>
+
+<h3>3.4 Runtime compared with OpenCV</h3>
+<table>
+<tr><th>Image</th><th>Size</th><th>My standard</th><th>My gradient-guided</th><th>OpenCV</th></tr>
+<tr><td class="l">coins.jpg</td><td>612×317</td><td>627 ms</td><td>41 ms</td><td>1.8 ms</td></tr>
+<tr><td class="l">shapes_synthetic.png</td><td>640×480</td><td>512 ms</td><td>106 ms</td><td>1.7 ms</td></tr>
+<tr><td class="l">billiard_balls.png</td><td>640×480</td><td>131 ms</td><td>36 ms</td><td>1.7 ms</td></tr>
+<tr><td class="l">coins_cluttered.jpg</td><td>640×480</td><td>968 ms</td><td>58 ms</td><td>3.3 ms</td></tr>
+<tr><td class="l">dartboard.png</td><td>560×560</td><td>19 222 ms</td><td>304 ms</td><td>30.6 ms</td></tr>
+<tr><td class="l">my_coins_1.jpg</td><td>450×800</td><td>1 854 ms</td><td>91 ms</td><td>2.9 ms</td></tr>
+<tr><td class="l">my_coins_2.jpg</td><td>800×450</td><td>1 262 ms</td><td>82 ms</td><td>3.7 ms</td></tr>
+</table>
+<p style="text-align:center;font-size:10pt">Table 3. Runtime per image (MacBook, Python 3.14, NumPy 2.5, OpenCV 5.1). The times include
+edge detection, the accumulator, peak finding and the support check.</p>
+<p>OpenCV is 100 to 600 times faster than my standard version. There are two reasons. First, it is written in C++ while
+mine runs a Python loop over the radii and builds a full 3D accumulator. Second, OpenCV's HOUGH_GRADIENT already uses the
+gradient direction to vote, which is the idea of Problem 3. My gradient-guided version is much closer to it. The dartboard is
+the slowest image for every method: it has about 17,000 edge pixels and a radius range of 20 to 250. With standard voting
+each edge pixel votes at 2πr points for each radius, which adds up to billions of votes.</p>
+
+<h2 class="pb">4. Problem 2: circles in live video</h2>
+<p>HW2_Sen_video.py reads frames from the webcam or from a video file, runs the same <i>detect</i> function as for the
+images, draws the circles and writes the FPS and the number of circles on the frame. The FPS is measured from the
+detection time of each frame. For a video file the annotated frames are also saved into <i>output/</i>. To keep the files small
+I only process the first 10 seconds and save the output at half resolution.</p>
+<p>To get closer to real time I used four things:</p>
+<ul>
+  <li><b>Downscaling.</b> Each frame is resized to 360 px wide before detection, and the circles are scaled back to the full
+  frame for drawing. My phone videos are 720×1280, so this leaves about a quarter of the pixels, and it also reduces the
+  number of edge pixels.</li>
+  <li><b>A small radius range.</b> In the small frame the coins have a radius of about 15 to 25 px depending on the zoom, and the knob about 30 px, so I use 12 to 40. Fewer
+  radii means fewer accumulator slices.</li>
+  <li><b>NumPy vectorization.</b> All votes for one radius are computed and counted at once with <i>np.bincount</i>. The peak
+  candidates are also collected from the whole 3D array with one <i>np.nonzero</i> call instead of a Python loop.</li>
+  <li><b>Gradient-guided voting</b> from Problem 3, which is the default in the video script.</li>
+</ul>
+<p>I recorded two videos of coins on my desk with my phone, while moving the coins by hand. The camera also moves and zooms,
+so the coin radius changes during the video. Table 4 shows the speed.</p>
+
+<table>
+<tr><th>Video</th><th>Frames</th><th>Gradient-guided</th><th>Standard</th></tr>
+<tr><td class="l">coins_video_1.mp4 (720×1280, 60 fps)</td><td>599</td><td>54 ms/frame, <b>18.5 FPS</b></td><td>467 ms/frame, 2.1 FPS</td></tr>
+<tr><td class="l">coins_video_2.mp4 (720×1280, 59 fps)</td><td>591</td><td>60 ms/frame, <b>16.6 FPS</b></td><td>641 ms/frame, 1.6 FPS</td></tr>
+</table>
+<p style="text-align:center;font-size:10pt">Table 4. Detection speed on the recorded videos (first 10 s).</p>
+
+<p>Most coins are found in every frame (Figure 9). The misses happen when a coin is moving fast and is blurred, when it is
+partly under a finger, or near the edge of the frame. The black knob is found in some frames and missed in others, because
+its dark side blends into the dark mouse pad. In my first version (before the support check), the face on the laptop sticker
+was detected in many frames. In the frames I checked from the final videos, there were no circles on the sticker anymore. The check and the lower thresholds cost some speed: the gradient version went
+from about 22 FPS to 17 to 18 FPS. I think this is a good trade, because the output is much cleaner.</p>
+<p>With the laptop webcam, the first version of the script (frames processed at 640 px width, before the support check) ran
+at about 9 FPS. It also found the lenses of my glasses as circles, which is correct.</p>
+
+<figure><img src="fig/fig9_video.png">
+<figcaption>Figure 9. Frame 300 of both videos with gradient-guided and standard voting. The FPS shown on each frame is the
+detection speed for that frame.</figcaption></figure>
+
+<h2 class="pb">5. Problem 3</h2>
+
+<h3>5.1 Coin value estimation</h3>
+<p>My detector finds all eight coins in coins.jpg with these radii: dimes 40 and 42 px, pennies 46 and 46 px, nickels 51 and
+51 px, quarters 53 and 54 px. The order matches the real sizes (dime &lt; penny &lt; nickel &lt; quarter), but the photo is not to
+scale. In reality a quarter is 1.14 times wider than a nickel (24.26 mm vs 21.21 mm), here it is only about 1.05 times. If I
+take the quarter as a reference and compute the expected pixel radius of the others from their real diameters, a dime
+should be at about 40 px and a penny at 42 px, so the 42 px dime would be classified as a penny. Real millimeter sizes
+therefore do not work for this image.</p>
+<p>I used two features instead:</p>
+<ul>
+  <li><b>Color for the penny.</b> The penny is the only copper coin. I take the mean saturation (from HSV) inside 80% of
+  the radius. The pennies have about 190, the silver coins between 9 and 17. Any coin with saturation above 60 is a penny.
+  This separates them easily, and the penny is also the coin whose size is closest to a dime.</li>
+  <li><b>Radius for the silver coins.</b> The three silver types fall into three groups (40–42, 51, 53–54 px). I put the
+  thresholds between the groups: below 46 px is a dime, 46 to 53 px is a nickel, 53 px and above is a quarter.</li>
+</ul>
+<p>The result is two coins of each type and a total of <b>$0.82</b>, which is the correct value (Figure 10). The weak point is the
+gap between nickel and quarter, which is only 2 to 3 px in this image. If the radius estimate was off by 2 px, a coin could
+switch class. With a photo taken at a known distance the real diameters could be used instead.</p>
+
+<figure><img src="../HW2_Sen/output/coins_values.png" style="max-width:75%">
+<figcaption>Figure 10. Each coin labeled with its denomination, total $0.82.</figcaption></figure>
+
+<h3>5.2 Gradient-guided Hough transform</h3>
+<p>In standard voting each edge pixel votes at every angle around itself, even though it already "knows" which way the
+circle is. The image gradient at an edge pixel is perpendicular to the edge, so on a circle it points along the radius, either
+toward the center or away from it. I compute the gradient with 3×3 Sobel filters, take its angle θ, and for each radius vote
+only at the two points (x ± r·cos θ, y ± r·sin θ). Both signs are needed because the object can be darker or brighter than the
+background (a silver coin on wood vs. a black ball on green felt).</p>
+<p>The number of votes per edge pixel and radius goes from about 2πr (more than 300 for r = 50) down to 2. The gradient angle has
+an error of a few degrees, so at r = 50 the vote can land 2 to 3 px away from the true center. That is why I sum each cell
+over 5×5 (instead of 3×3) for this accumulator. Since every pixel votes only once toward the center, a complete circle now
+scores about 1.0 instead of 3.5, so the threshold t_grad is separate from t (Table 1).</p>
+
+<table>
+<tr><th>Input</th><th>Standard: time / circles</th><th>Gradient: time / circles</th><th>Speed-up</th></tr>
+<tr><td class="l">coins.jpg</td><td>627 ms / 8 of 8</td><td>41 ms / 8 of 8</td><td>15×</td></tr>
+<tr><td class="l">shapes_synthetic.png</td><td>512 ms / 6 of 6</td><td>106 ms / 6 of 6</td><td>5×</td></tr>
+<tr><td class="l">billiard_balls.png</td><td>131 ms / 8 of 8</td><td>36 ms / 8 of 8</td><td>4×</td></tr>
+<tr><td class="l">coins_cluttered.jpg</td><td>968 ms / 7 of 9</td><td>58 ms / 9 of 9</td><td>17×</td></tr>
+<tr><td class="l">dartboard.png</td><td>19 222 ms / 6 of 6</td><td>304 ms / 6 of 6</td><td>63×</td></tr>
+<tr><td class="l">my_coins_1.jpg</td><td>1 854 ms / 11 of 11</td><td>91 ms / 11 of 11</td><td>20×</td></tr>
+<tr><td class="l">my_coins_2.jpg</td><td>1 262 ms / 12 of 12</td><td>82 ms / 12 of 12</td><td>15×</td></tr>
+<tr><td class="l">coins_video_1.mp4</td><td>467 ms/frame, 2.1 FPS</td><td>54 ms/frame, 18.5 FPS</td><td>9×</td></tr>
+<tr><td class="l">coins_video_2.mp4</td><td>641 ms/frame, 1.6 FPS</td><td>60 ms/frame, 16.6 FPS</td><td>11×</td></tr>
+</table>
+<p style="text-align:center;font-size:10pt">Table 5. Standard vs gradient-guided voting. "Circles" counts correct detections; neither method
+had false detections on these inputs. The counts for my own photos include the knob (and the tape hole in my_coins_2).</p>
+
+<p>The speed-up is largest where there are many edge pixels and a wide radius range (dartboard, 63×), and smallest on the
+billiard image, where the radius range is only 35 to 50 and Canny, the peak search and the support check take a similar
+share of the time in both methods. The accuracy is the same on the clean images and slightly better on coins_cluttered.jpg,
+where the gradient version also finds the bottom-left penny and the back of the nickel. My explanation is that on the wood
+texture the standard method spreads many votes in all directions, which makes the peaks of weak coins less sharp. With
+gradient voting the texture pixels mostly vote in random directions that do not meet, while the coin edges all vote toward the same
+center. Figure 11 shows the gradient results on the provided images.</p>
+<p>The gradient method does have its own weak point. It depends on the gradient direction being correct, so a blurred edge with a noisy gradient loses votes.
+On the billiard image the weakest ball (the orange one, with a strong shadow) scored 0.46, about half of a full circle,
+while in the standard version the weakest ball still had about 70% of a full score. When the edge quality is good, though, it is both faster and at least as accurate.</p>
+
+<figure><img src="fig/fig8_gradient.png">
+<figcaption>Figure 11. Gradient-guided voting on the provided images (blue).</figcaption></figure>
+
+<h2>6. Limitations and what I would improve</h2>
+<ul>
+  <li>The parameters are tuned per image by hand. The support check made them less sensitive, but the radius range and the
+  Canny thresholds still have to fit the image.</li>
+  <li>The dartboard bullseye (r ≈ 11) is not detected, because a smaller r_min also brings in the small cells between
+  the wires.</li>
+  <li>NMS runs before the support check. In theory a strong false peak could suppress a weaker real circle next to it before
+  the check removes the false one. Running the check on all candidates before NMS would avoid this, but it would be slower.</li>
+  <li>The standard version is too slow for video in Python. Even with downscaling it runs at about 2 FPS. The gradient
+  version reaches 17 to 18 FPS on the phone videos.</li>
+  <li>The coin classification uses thresholds measured from this one photo. It would not work for a photo taken from a
+  different distance without a reference object.</li>
+</ul>
+
+<h2>7. Files</h2>
+<ul>
+  <li><b>HW2_Sen.py</b>: Problems 1 and 3. Needs Python 3 with OpenCV, NumPy and Matplotlib. Run from the HW2_Sen folder.</li>
+  <li><b>HW2_Sen_video.py</b>: Problem 2. No argument opens the webcam. Arguments: a video path and optionally "standard".</li>
+  <li><b>input/</b>: the five provided images, my two photos (my_coins_1.jpg, my_coins_2.jpg) and my two videos.</li>
+  <li><b>output/</b>: for every image the edges, my result, the gradient result, the OpenCV result and one accumulator slice;
+  the two NMS figures; coins_values.png; the four annotated videos; results.txt and video_results.txt with all numbers.</li>
+</ul>
+
+</body>
+</html>
